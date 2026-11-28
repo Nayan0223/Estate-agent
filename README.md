@@ -70,8 +70,10 @@ bun run typecheck
 The homes page has a **Save this search** button: it posts the filters in the
 URL to `/api/searches`, which writes one row per email + filter set to the
 `saved_searches` table in D1 (created on first use). Each row keeps a
-`watermark` — a home counts as new when its `listed` date is after it — so the
-same home is never emailed twice.
+`watermark`, and a home counts as new when its `listed` date is after it. A run
+moves the watermark to the newest home it actually emailed — not to the run
+date — so a home added later carrying an older `listed` date is still picked
+up, and nothing is emailed twice.
 
 `runAlerts()` in `src/worker/searches.ts` matches the listings against every
 saved search and sends one email per search listing its new homes, with a

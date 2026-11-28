@@ -2,7 +2,7 @@ import type { Env } from './env'
 
 export type Mail = { to: string; subject: string; html: string; text: string }
 
-export const emailConfigured = (env: Env) => Boolean(env.EMAIL_API_KEY && env.EMAIL_FROM)
+export const emailConfigured = (env: Env | undefined) => Boolean(env?.EMAIL_API_KEY && env?.EMAIL_FROM)
 
 /**
  * One HTTP POST to a transactional email API. The body is Resend-shaped

@@ -1,4 +1,4 @@
-import { LISTINGS, SITE, type Area } from '../data'
+import { LISTINGS, SITE, type Area, type Listing } from '../data'
 import { formatPrice } from '../lib/format'
 import { describeFilters, filterKey, matchesFilters, type SearchFilters } from '../lib/search'
 import { emailConfigured, sendMail } from './email'
@@ -53,8 +53,15 @@ async function ensureSchema(db: D1Database) {
 
 const today = () => new Date().toISOString().slice(0, 10)
 
-/** A new subscription starts at the newest home already on the site. */
-const newestListingDate = () => LISTINGS.reduce((latest, l) => (l.listed > latest ? l.listed : latest), '')
+/** The newest `listed` date in a set of homes, or '' when there are none. */
+export function nextWatermark(homes: Listing[]) {
+  return homes.reduce((newest, l) => (l.listed > newest ? l.listed : newest), '')
+}
+
+/** Homes a saved search has not been emailed yet: listed after its watermark. */
+export function dueHomes(listings: Listing[], filters: SearchFilters, watermark: string) {
+  return listings.filter((l) => matchesFilters(l, filters) && l.listed > watermark)
+}
 
 /** Areas round-trip through D1 as a comma-separated string. */
 const filtersOf = (row: SavedSearchRow): SearchFilters => ({
@@ -65,10 +72,10 @@ const filtersOf = (row: SavedSearchRow): SearchFilters => ({
 })
 
 export async function saveSearch(
-  env: Env,
+  env: Env | undefined,
   input: { email: string; filters: SearchFilters },
 ): Promise<'no-storage' | { duplicate: boolean }> {
-  const db = env.DB
+  const db = env?.DB
   if (!db) return 'no-storage'
   await ensureSchema(db)
 
@@ -96,7 +103,7 @@ export async function saveSearch(
         filters.beds,
         filters.areas.join(','),
         new Date().toISOString(),
-        newestListingDate() || today(),
+        nextWatermark(LISTINGS) || today(),
         crypto.randomUUID().replace(/-/g, ''),
       )
       .run()
@@ -107,8 +114,8 @@ export async function saveSearch(
   return { duplicate: false }
 }
 
-export async function unsubscribeSearch(env: Env, token: string): Promise<boolean> {
-  const db = env.DB
+export async function unsubscribeSearch(env: Env | undefined, token: string): Promise<boolean> {
+  const db = env?.DB
   if (!db || !token) return false
   await ensureSchema(db)
   const found = await db
@@ -120,17 +127,17 @@ export async function unsubscribeSearch(env: Env, token: string): Promise<boolea
   return true
 }
 
-const escape = (value: string) =>
+const escapeHtml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-function alertMail(row: SavedSearchRow, filters: SearchFilters, fresh: typeof LISTINGS, base: string) {
+function alertMail(row: SavedSearchRow, filters: SearchFilters, fresh: Listing[], base: string) {
   const label = describeFilters(filters)
   const count = fresh.length
   const items = fresh.map(
     (l) =>
       `<tr><td style="padding:14px 0;border-bottom:1px solid #e6e0d6">
-        <a href="${base}/homes/${l.slug}" style="color:#1c1b19;font-size:17px;text-decoration:none">${escape(l.address)}</a>
-        <div style="color:#6f6a61;font-size:13px;padding-top:4px">${escape(l.area)} ${escape(l.postcode)} · ${l.beds} bed · ${formatPrice(l.price)}</div>
+        <a href="${base}/homes/${l.slug}" style="color:#1c1b19;font-size:17px;text-decoration:none">${escapeHtml(l.address)}</a>
+        <div style="color:#6f6a61;font-size:13px;padding-top:4px">${escapeHtml(l.area)} ${escapeHtml(l.postcode)} · ${l.beds} bed · ${formatPrice(l.price)}</div>
       </td></tr>`,
   )
   const text = fresh.map((l) => `${l.address}, ${l.area} ${l.postcode} — ${l.beds} bed — ${formatPrice(l.price)}\n${base}/homes/${l.slug}`)
@@ -141,11 +148,11 @@ function alertMail(row: SavedSearchRow, filters: SearchFilters, fresh: typeof LI
   <div style="max-width:560px;margin:0 auto;background:#fffdf9;border:1px solid #e6e0d6;padding:28px">
     <p style="margin:0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8a6a3b">New matches</p>
     <h1 style="margin:10px 0 4px;font-size:24px;font-weight:500">${count} new ${count === 1 ? 'home' : 'homes'}</h1>
-    <p style="margin:0 0 20px;color:#6f6a61;font-size:14px">Your saved search: ${escape(label)}</p>
+    <p style="margin:0 0 20px;color:#6f6a61;font-size:14px">Your saved search: ${escapeHtml(label)}</p>
     <table style="width:100%;border-collapse:collapse">${items.join('')}</table>
     <p style="margin:24px 0 0"><a href="${base}/homes" style="color:#8a6a3b">See every home for sale</a></p>
     <p style="margin:28px 0 0;padding-top:16px;border-top:1px solid #e6e0d6;color:#8b857c;font-size:12px">
-      ${escape(SITE.name)} · ${escape(SITE.phone)}<br>
+      ${escapeHtml(SITE.name)} · ${escapeHtml(SITE.phone)}<br>
       You are getting this because you saved a search.
       <a href="${base}/api/searches/unsubscribe?token=${row.unsubscribe_token}" style="color:#8b857c">Unsubscribe</a>.
     </p>
@@ -171,37 +178,44 @@ export type AlertReport = {
  * Email every saved search the homes listed since its watermark. Called from
  * the cron trigger and from POST /api/alerts/run.
  */
-export async function runAlerts(env: Env, origin?: string): Promise<AlertReport> {
+export async function runAlerts(env: Env, origin?: string, listings: Listing[] = LISTINGS): Promise<AlertReport> {
   const db = env.DB
   if (!db) return { ok: false, reason: 'no-storage' }
   await ensureSchema(db)
 
   const base = (origin ?? env.PUBLIC_ORIGIN)?.replace(/\/+$/, '')
   const { results } = await db.prepare('SELECT * FROM saved_searches').all<SavedSearchRow>()
-  const report: AlertReport = { ok: true, searches: results.length, matched: 0, sent: 0, skipped: 0, pending: 0, failed: 0 }
+
+  let matched = 0
+  let sent = 0
+  let skipped = 0
+  let pending = 0
+  let failed = 0
 
   for (const row of results) {
     const filters = filtersOf(row)
-    const fresh = LISTINGS.filter((l) => matchesFilters(l, filters) && l.listed > row.watermark)
+    const fresh = dueHomes(listings, filters, row.watermark)
     if (!fresh.length) {
-      report.skipped!++
+      skipped++
       continue
     }
-    report.matched! += fresh.length
+    matched += fresh.length
 
     // Leave the watermark alone until an email can go out, so nothing is lost.
     if (!emailConfigured(env) || !base) {
-      report.pending!++
+      pending++
       continue
     }
 
     if (!(await sendMail(env, alertMail(row, filters, fresh, base)))) {
-      report.failed!++
+      failed++
       continue
     }
-    await db.prepare('UPDATE saved_searches SET watermark = ? WHERE id = ?').bind(today(), row.id).run()
-    report.sent!++
+    // Advance to the newest home actually emailed, not to today: a home can be
+    // added later carrying an older `listed` date, and today would skip it.
+    await db.prepare('UPDATE saved_searches SET watermark = ? WHERE id = ?').bind(nextWatermark(fresh), row.id).run()
+    sent++
   }
 
-  return report
+  return { ok: true, searches: results.length, matched, sent, skipped, pending, failed }
 }

@@ -74,7 +74,7 @@ export function validateSubscribe(input: Record<string, unknown>): FieldErrors {
   return EMAIL.test(str(input.email)) ? {} : { email: 'Enter a valid email address.' }
 }
 
-export const MAX_SEARCH_AREAS = 5
+const MAX_SEARCH_AREAS = 5
 
 /** Saved-search filters from the homes page. The email is the only required field. */
 export function validateSearch(input: Record<string, unknown>): FieldErrors {

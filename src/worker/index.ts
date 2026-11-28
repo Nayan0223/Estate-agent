@@ -92,13 +92,14 @@ app.post('/api/searches', async (c) => {
   }
   if (Object.keys(errors).length) return invalid(errors)
 
+  // validateSearch has already checked these are finite numbers, and the areas
+  // are members of AREAS, so the shape below is sound.
   const filters: SearchFilters = {
     min: Math.round(Number(body.min) || 0),
     max: Math.round(Number(body.max) || 0),
     beds: Math.round(Number(body.beds) || 0),
-    areas: areas.map((a) => String(a).trim()) as Area[],
+    areas: areas as Area[],
   }
-  if (!c.env) return c.json({ error: 'Saved searches are not available just yet. Try again later.' }, 503)
   const saved = await saveSearch(c.env, { email: String(body.email).trim().toLowerCase(), filters })
   if (saved === 'no-storage') {
     return c.json({ error: 'Saved searches are not available just yet. Try again later.' }, 503)
@@ -108,7 +109,7 @@ app.post('/api/searches', async (c) => {
 
 app.get('/api/searches/unsubscribe', async (c) => {
   const token = c.req.query('token')?.trim() ?? ''
-  const removed = token && c.env ? await unsubscribeSearch(c.env, token) : false
+  const removed = await unsubscribeSearch(c.env, token)
   return c.html(
     noticePage(
       removed ? 'Unsubscribed' : 'Link not recognised',

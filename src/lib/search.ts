@@ -6,7 +6,7 @@ export type Sort = 'newest' | 'price-asc' | 'price-desc'
 /** The filters a buyer can save. Kept free of React so the Worker can use it. */
 export type SearchFilters = { min: number; max: number; beds: number; areas: Area[] }
 
-export const num = (v: string | null | undefined) => {
+const num = (v: string | null | undefined) => {
   const n = Number(v)
   return v && Number.isFinite(n) && n > 0 ? n : 0
 }
