@@ -18,7 +18,7 @@ import { ViewingForm } from '../components/ViewingForm'
 import { LISTINGS, PHOTOS, SITE, type Listing } from '../data'
 import { cx } from '../lib/cx'
 import { formatDate, formatNumber, formatPrice } from '../lib/format'
-import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useListingSeo } from '../lib/useSeo'
 
 function similar(listing: Listing) {
   return LISTINGS.filter((l) => l.slug !== listing.slug)
@@ -67,7 +67,7 @@ function Gallery({ listing, onOpen }: { listing: Listing; onOpen: (i: number) =>
 export function ListingPage() {
   const { slug } = useParams()
   const listing = LISTINGS.find((l) => l.slug === slug)
-  useDocumentTitle(listing ? listing.address : 'Home not found')
+  useListingSeo(listing)
   const [photo, setPhoto] = useState<number | null>(null)
 
   if (!listing) {

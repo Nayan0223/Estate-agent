@@ -9,7 +9,7 @@ import { Photo } from '../components/Photo'
 import { PostCard } from '../components/PostCard'
 import { BIO, POSTS, SITE, type Block } from '../data'
 import { formatDate } from '../lib/format'
-import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useArticleSeo } from '../lib/useSeo'
 
 function Body({ blocks }: { blocks: Block[] }) {
   return (
@@ -54,7 +54,7 @@ export function Article() {
   const sorted = [...POSTS].sort((a, b) => b.date.localeCompare(a.date))
   const index = sorted.findIndex((p) => p.slug === slug)
   const post = sorted[index]
-  useDocumentTitle(post ? post.title : 'Article not found')
+  useArticleSeo(post)
 
   if (!post) {
     return (

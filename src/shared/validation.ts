@@ -73,3 +73,25 @@ export function validateValuation(input: Record<string, unknown>): FieldErrors {
 export function validateSubscribe(input: Record<string, unknown>): FieldErrors {
   return EMAIL.test(str(input.email)) ? {} : { email: 'Enter a valid email address.' }
 }
+
+export const MAX_SEARCH_AREAS = 5
+
+/** Saved-search filters from the homes page. The email is the only required field. */
+export function validateSearch(input: Record<string, unknown>): FieldErrors {
+  const errors: FieldErrors = {}
+  if (!EMAIL.test(str(input.email))) errors.email = 'Enter a valid email address.'
+  const price = (value: unknown) => (value === undefined || value === null || value === '' ? 0 : Number(value))
+  const min = price(input.min)
+  const max = price(input.max)
+  if (!Number.isFinite(min) || min < 0 || min > 20_000_000) errors.min = 'Choose a minimum price under £20m.'
+  if (!Number.isFinite(max) || max < 0 || max > 20_000_000) errors.max = 'Choose a maximum price under £20m.'
+  if (!errors.min && !errors.max && min && max && min >= max) errors.max = 'The maximum price must be above the minimum.'
+  const beds = price(input.beds)
+  if (!Number.isInteger(beds) || beds < 0 || beds > 10) errors.beds = 'Choose between 0 and 10 bedrooms.'
+  if (input.areas !== undefined) {
+    const areas = input.areas
+    if (!Array.isArray(areas) || areas.length > MAX_SEARCH_AREAS || areas.some((a) => typeof a !== 'string' || !a.trim()))
+      errors.areas = `Choose up to ${MAX_SEARCH_AREAS} areas.`
+  }
+  return errors
+}

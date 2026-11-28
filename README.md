@@ -46,9 +46,55 @@ bun run typecheck
     `fieldErrors` for bad fields and `400` when the body is not JSON.
   - `POST /api/subscribe` takes the footer email signup.
   - `GET /api/listings` returns the homes for sale.
+  - `GET /robots.txt` and `GET /sitemap.xml` are generated from `src/data.ts`, so
+    a new listing or article appears in the sitemap without editing a file.
+  - Every page route (including `/homes/:slug` and `/blog/:slug`) serves the
+    built shell with that page's `<title>`, meta description, canonical, Open
+    Graph, Twitter and JSON-LD tags written into `<head>`, so crawlers and
+    link previews see them without running JavaScript. `src/lib/seo.ts` builds
+    the metadata for both the Worker and the client; `src/worker/seo.ts` writes
+    it into the HTML. An unknown path answers `404` with `noindex` instead of a
+    soft 404.
+
+  - `POST /api/searches` stores a saved search — an email plus the price,
+    bedroom and area filters from the homes page — in the `DB` D1 database.
+    `GET /api/searches/unsubscribe?token=…` deletes it again.
+  - `POST /api/alerts/run` (Bearer `ALERTS_TOKEN`) and the daily cron both mail
+    each saved search the homes listed since its last alert.
 
   The checks live in `src/shared/validation.ts`, which the forms and the Worker
   share. To keep enquiries, connect these routes to your email, CRM or a D1 table.
+
+### Saved searches and alert emails
+
+The homes page has a **Save this search** button: it posts the filters in the
+URL to `/api/searches`, which writes one row per email + filter set to the
+`saved_searches` table in D1 (created on first use). Each row keeps a
+`watermark` — a home counts as new when its `listed` date is after it — so the
+same home is never emailed twice.
+
+`runAlerts()` in `src/worker/searches.ts` matches the listings against every
+saved search and sends one email per search listing its new homes, with a
+one-click unsubscribe link. It runs on the `0 8 * * *` cron in `wrangler.jsonc`,
+and can be triggered by hand:
+
+```sh
+curl -X POST -H "Authorization: Bearer $ALERTS_TOKEN" https://<site>/api/alerts/run
+```
+
+Secrets and variables (Sites → Secrets in production, `.dev.vars` locally):
+
+| Name | Purpose |
+| --- | --- |
+| `ALERTS_TOKEN` | Bearer token for `POST /api/alerts/run` |
+| `EMAIL_API_KEY` | API key for the transactional email provider |
+| `EMAIL_FROM` | Verified sender, e.g. `Mara Lindqvist <hello@maralindqvist.co.uk>` |
+| `EMAIL_API_URL` | Optional; defaults to `https://api.resend.com/emails` |
+| `PUBLIC_ORIGIN` | Origin used for links in email when the cron triggers the run |
+
+Without `EMAIL_API_KEY` and `EMAIL_FROM`, saving a search still works and the
+alert run reports the matches as `pending`; it leaves the watermark alone, so
+those homes are emailed once a provider is connected.
 
 ### Tokens (`src/styles.css`)
 

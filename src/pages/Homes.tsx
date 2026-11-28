@@ -10,12 +10,13 @@ import { EmptyState } from '../components/EmptyState'
 import { Field, Select } from '../components/Field'
 import { ListingCard } from '../components/ListingCard'
 import { PageHeader } from '../components/PageHeader'
+import { SaveSearch } from '../components/SaveSearch'
 import { Segmented } from '../components/Segmented'
-import { AREAS, LISTINGS, PRICE_STEPS, type Area, type Listing } from '../data'
+import { AREAS, LISTINGS, PRICE_STEPS, type Area } from '../data'
 import { formatPriceShort } from '../lib/format'
+import { filterListings, parseFilters, type Sort } from '../lib/search'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
-type Sort = 'newest' | 'price-asc' | 'price-desc'
 type View = 'grid' | 'map'
 
 const BEDS = [0, 1, 2, 3, 4, 5]
@@ -25,33 +26,11 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: 'price-desc', label: 'Price, high to low' },
 ]
 
-const num = (v: string | null) => {
-  const n = Number(v)
-  return v && Number.isFinite(n) && n > 0 ? n : 0
-}
-
-export function filterListings(listings: Listing[], f: { min: number; max: number; beds: number; areas: Area[]; sort: Sort }) {
-  const out = listings.filter(
-    (l) =>
-      (!f.min || l.price >= f.min) &&
-      (!f.max || l.price <= f.max) &&
-      l.beds >= f.beds &&
-      (f.areas.length === 0 || f.areas.includes(l.area)),
-  )
-  out.sort((a, b) =>
-    f.sort === 'price-asc' ? a.price - b.price : f.sort === 'price-desc' ? b.price - a.price : b.listed.localeCompare(a.listed),
-  )
-  return out
-}
-
 export function Homes() {
   useDocumentTitle('Homes for sale')
   const [params, setParams] = useSearchParams()
 
-  const min = num(params.get('min'))
-  const max = num(params.get('max'))
-  const beds = num(params.get('beds'))
-  const areas = (params.get('area')?.split(',') ?? []).filter((a): a is Area => (AREAS as readonly string[]).includes(a))
+  const { min, max, beds, areas } = parseFilters(params)
   const sortParam = params.get('sort') as Sort | null
   const sort: Sort = SORTS.some((s) => s.value === sortParam) ? (sortParam as Sort) : 'newest'
   const view: View = params.get('view') === 'map' ? 'map' : 'grid'
@@ -162,15 +141,18 @@ export function Homes() {
               </>
             )}
           </p>
-          <Segmented<View>
-            label="View"
-            value={view}
-            onChange={(v) => update({ view: v })}
-            options={[
-              { value: 'grid', label: 'Grid', icon: <LayoutGrid className="size-3.5" aria-hidden /> },
-              { value: 'map', label: 'Map', icon: <MapIcon className="size-3.5" aria-hidden /> },
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <SaveSearch filters={{ min, max, beds, areas }} />
+            <Segmented<View>
+              label="View"
+              value={view}
+              onChange={(v) => update({ view: v })}
+              options={[
+                { value: 'grid', label: 'Grid', icon: <LayoutGrid className="size-3.5" aria-hidden /> },
+                { value: 'map', label: 'Map', icon: <MapIcon className="size-3.5" aria-hidden /> },
+              ]}
+            />
+          </div>
         </div>
       </section>
 

@@ -8,5 +8,17 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true
   },
+  // Saved searches. The id is a local placeholder so `bun run dev` gets a local
+  // SQLite database; Sites attaches the real database to the same `DB` binding
+  // when the project is provisioned.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "estate-agent",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  // Daily at 08:00 UTC: mail each saved search the homes listed since its last alert.
+  "triggers": { "crons": ["0 8 * * *"] },
   "observability": { "enabled": true }
 }
