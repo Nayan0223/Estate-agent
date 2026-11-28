@@ -1,0 +1,183 @@
+@import 'tailwindcss';
+
+/* Design tokens. Every colour, font, radius, shadow and motion value the site
+   uses is declared here and documented live at /styleguide. */
+@theme {
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Cormorant Garamond', 'Cormorant', 'Iowan Old Style', Georgia, serif;
+
+  --color-paper: #f5f1eb;
+  --color-surface: #fbf9f5;
+  --color-sand: #ebe4d9;
+  --color-line: #e0d8cc;
+  --color-line-strong: #c9bfb0;
+  --color-ink: #1b1916;
+  --color-ink-2: #2e2a25;
+  --color-muted: #665f56;
+  --color-faint: #8f877c;
+  --color-brass: #765a36;
+  --color-brass-soft: #efe6d8;
+  --color-success: #3c6a4c;
+  --color-danger: #a33f2e;
+  --color-scrim: #14110d;
+
+  --text-2xs: 0.6875rem;
+  --text-display: clamp(3.5rem, 2rem + 5.4vw, 6.25rem);
+  --text-display--line-height: 1.02;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+
+  --shadow-card: 0 1px 2px rgb(27 25 22 / 0.05), 0 18px 40px -24px rgb(27 25 22 / 0.28);
+  --shadow-float: 0 2px 6px rgb(27 25 22 / 0.08), 0 30px 70px -30px rgb(27 25 22 / 0.45);
+  --shadow-focus: 0 0 0 3px rgb(133 102 63 / 0.35);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 160ms;
+  --duration-base: 280ms;
+  --duration-slow: 600ms;
+  --duration-hero: 1200ms;
+  --duration-ken-burns: 9s;
+
+  --animate-ken-burns: ken-burns var(--duration-ken-burns) linear both;
+  --animate-fade-up: fade-up var(--duration-slow) var(--ease-out-soft) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes ken-burns {
+    from { transform: scale(1.04) translate3d(0, 0, 0); }
+    to { transform: scale(1.16) translate3d(-1.5%, -1%, 0); }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--color-line);
+  }
+  html {
+    background: var(--color-paper);
+    color-scheme: light;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brass);
+    outline-offset: 3px;
+  }
+  .on-dark :focus-visible,
+  .on-dark:focus-visible {
+    outline-color: #fff;
+  }
+  ::selection {
+    background: var(--color-brass-soft);
+    color: var(--color-ink);
+  }
+  img {
+    user-select: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.005em;
+  font-variant-numeric: lining-nums;
+}
+
+@utility eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+@utility container-page {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: 20px;
+  @media (width >= 48rem) {
+    padding-inline: 34px;
+  }
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility text-pretty {
+  text-wrap: pretty;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* An underline that grows from the left on hover, used by text links. */
+@utility link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  transition: background-size var(--duration-base) var(--ease-out-soft);
+  &:hover,
+  &:focus-visible {
+    background-size: 100% 1px;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--color-sand) 0%, var(--color-surface) 50%, var(--color-sand) 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
